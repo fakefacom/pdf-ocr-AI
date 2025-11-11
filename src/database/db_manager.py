@@ -420,9 +420,14 @@ class DatabaseManager:
             
             return None
     
-    def insert_evidence(self, case_id, evidence_name, evidence_path=''):
-        """插入证据信息到evidences表，确保数据完整性"""
-        print(f"[DB] 开始插入证据信息，案件ID: {case_id}, 名称: {evidence_name}")
+    def insert_evidence(self, case_id, evidence_name=None, evidence_path=''):
+        """插入证据信息到evidences表，确保数据完整性
+        
+        支持两种调用方式：
+        1. insert_evidence(case_id, evidence_name, evidence_path) - 直接传递证据名称和路径
+        2. insert_evidence(case_id, evidence_data_dict) - 传递包含证据信息的字典
+        """
+        print(f"[DB] 开始插入证据信息，案件ID: {case_id}")
         
         try:
             # 验证连接
@@ -431,6 +436,12 @@ class DatabaseManager:
                 
             if not hasattr(self, 'cursor') or self.cursor is None:
                 self.cursor = self.conn.cursor()
+            
+            # 处理字典类型参数
+            if isinstance(evidence_name, dict):
+                evidence_data = evidence_name
+                evidence_name = evidence_data.get('evidence_name', '')
+                evidence_path = evidence_data.get('evidence_path', '')
             
             # 验证必要字段
             if not evidence_name:
@@ -723,31 +734,7 @@ class DatabaseManager:
             (case_id,)
         )
     
-    def insert_evidence(self, case_id, evidence_data):
-        """插入证据信息"""
-        try:
-            self.cursor.execute('''
-            INSERT INTO evidences (case_id, evidence_name, evidence_type, evidence_path, prove_object,
-                              evidence_content, provider, collection_time, examination_result, court_recognized)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (
-                case_id,
-                evidence_data.get('evidence_name', '').strip(),  # 证据名称
-                evidence_data.get('evidence_type'),  # 证据类型
-                evidence_data.get('evidence_path'),  # 证据文件路径
-                evidence_data.get('prove_object'),  # 证明对象
-                evidence_data.get('evidence_content'),  # 证据内容摘要
-                evidence_data.get('provider'),  # 证据提供方
-                evidence_data.get('collection_time'),  # 收集时间
-                evidence_data.get('examination_result'),  # 质证结果
-                1 if evidence_data.get('court_recognized') else 0  # 法院是否采信（布尔值转整数）
-            ))
-            self.conn.commit()
-            return self.cursor.lastrowid
-        except Exception as e:
-            print(f"插入证据错误: {e}")
-            self.conn.rollback()
-            return None
+    # 原有的insert_evidence方法已整合到上方的增强版本中
     
     def get_evidences_by_case_id(self, case_id):
         """获取案件的所有证据"""

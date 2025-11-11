@@ -858,7 +858,7 @@ class BatchImportTab(QWidget):
                             self.parent.crud_tab.load_cases()
                             
                             # 再次强制处理事件
-                            QCoreApplication.processEvents(QCoreApplication.ProcessEventsFlag.AllEvents, 1000)
+                            QCoreApplication.processEvents(Qt.AllEvents, 1000)
                             
                             # 3. 再次刷新表格显示
                             if hasattr(self.parent.crud_tab, 'cases_table'):
@@ -1780,8 +1780,9 @@ class CRUDTab(QWidget):
 
     def init_db(self):
         try:
-            # 使用项目内的数据库路径
-            db_path = os.path.join('src', 'db', 'case_database.db')
+            # 使用与批量入库功能相同的数据库路径
+            project_root = os.getcwd()
+            db_path = os.path.join(project_root, 'case_database.db')
             self.db_manager = DatabaseManager(db_path)
             
             # 检查是否有任何案件记录，如果没有则创建默认记录
@@ -2103,7 +2104,8 @@ class CRUDTab(QWidget):
         # 获取案件名称用于确认消息
         try:
             case = self.db_manager.get_case_by_id(case_id)
-            case_name = case[1] if case else f"ID: {case_id}"
+            # 使用字典键访问案件名称，而不是索引
+            case_name = case.get('case_name', f"ID: {case_id}") if case else f"ID: {case_id}"
             
             # 显示确认对话框
             reply = QMessageBox.question(
@@ -2121,6 +2123,7 @@ class CRUDTab(QWidget):
                 else:
                     QMessageBox.critical(self, "错误", "案件删除失败")
         except Exception as e:
+            print(f"删除案件时发生异常: {str(e)}")  # 添加调试日志
             QMessageBox.critical(self, "错误", f"删除案件失败: {str(e)}")
 
 class SettingsDialog(QDialog):
