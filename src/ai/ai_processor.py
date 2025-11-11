@@ -120,7 +120,56 @@ class AIProcessor:
                             # 解析JSON响应
                             structured_data = json.loads(content)
                             
-                            # 确保返回的结构包含所需的所有信息类别
+                            # 确保返回的结构包含所需的所有信息类别，使用与数据库匹配的字段名
+                            # 标准化处理，确保关键字段正确映射
+                            # 处理适用法律字段 - 确保为字符串类型
+                            legal_app = structured_data.get('legal_application')
+                            if isinstance(legal_app, dict):
+                                # 如果是字典，尝试获取条款名称或内容
+                                legal_app_str = legal_app.get('clause_name', '')
+                                if legal_app_str and 'clause_content' in legal_app:
+                                    legal_app_str += ': ' + legal_app.get('clause_content', '')
+                                legal_app = legal_app_str if legal_app_str else None
+                            
+                            # 如果legal_application为空，尝试从applicable_law获取
+                            if not legal_app:
+                                applicable_law = structured_data.get('applicable_law')
+                                if isinstance(applicable_law, dict):
+                                    applicable_law_str = applicable_law.get('clause_name', '')
+                                    if applicable_law_str and 'clause_content' in applicable_law:
+                                        applicable_law_str += ': ' + applicable_law.get('clause_content', '')
+                                    legal_app = applicable_law_str if applicable_law_str else None
+                                else:
+                                    legal_app = applicable_law
+                            
+                            # 处理审理过程字段 - 确保为字符串类型
+                            trial_proc = structured_data.get('trial_procedure')
+                            if isinstance(trial_proc, dict):
+                                # 如果是字典，尝试组合信息
+                                proc_parts = []
+                                if 'court_date' in trial_proc:
+                                    proc_parts.append(f"开庭时间: {trial_proc['court_date']}")
+                                if 'procedures' in trial_proc:
+                                    proc_parts.append(f"审理程序: {trial_proc['procedures']}")
+                                if 'trial_stage' in trial_proc:
+                                    proc_parts.append(f"审理阶段: {trial_proc['trial_stage']}")
+                                trial_proc = '; '.join(proc_parts) if proc_parts else None
+                            
+                            # 如果trial_procedure为空，尝试从trial_process获取
+                            if not trial_proc:
+                                trial_process = structured_data.get('trial_process')
+                                if isinstance(trial_process, dict):
+                                    proc_parts = []
+                                    if 'court_date' in trial_process:
+                                        proc_parts.append(f"开庭时间: {trial_process['court_date']}")
+                                    if 'procedures' in trial_process:
+                                        proc_parts.append(f"审理程序: {trial_process['procedures']}")
+                                    if 'trial_stage' in trial_process:
+                                        proc_parts.append(f"审理阶段: {trial_process['trial_stage']}")
+                                    trial_proc = '; '.join(proc_parts) if proc_parts else None
+                                else:
+                                    trial_proc = trial_process
+                            
                             normalized_result = {
                                 'case_name': structured_data.get('case_name', None),
                                 'case_type': structured_data.get('case_type', None),
@@ -134,10 +183,18 @@ class AIProcessor:
                                 'defendants': structured_data.get('defendants', []),
                                 'third_parties': structured_data.get('third_parties', []),
                                 'evidences': structured_data.get('evidences', []),
-                                'applicable_law': structured_data.get('applicable_law', {}),
+                                'legal_application': legal_app,  # 已处理为字符串或None
                                 'judgment_date': structured_data.get('judgment_date', None),
-                                'trial_process': structured_data.get('trial_process', {})
+                                'trial_procedure': trial_proc  # 已处理为字符串或None
                             }
+                            
+                            # 打印字段映射状态，用于调试
+                            print(f"\n=== 字段映射状态 ({file_name}) ===")
+                            key_fields = ['case_name', 'case_type', 'legal_application', 'trial_procedure']
+                            for field in key_fields:
+                                value = normalized_result.get(field)
+                                status = "✅ 已映射" if value and (isinstance(value, str) and value.strip()) else "❌ 未映射"
+                                print(f"{field}: {status}")
                             
                             print(f"成功从文件'{file_name}'提取结构化信息")
                             return normalized_result
@@ -256,12 +313,12 @@ class AIProcessor:
       "court_recognized": true
     }}
   ],
-  "applicable_law": {{
+  "legal_application": {{
     "clause_name": "条款名称",
     "clause_content": "条款内容"
   }},
   "judgment_date": "判决日期",
-  "trial_process": {{
+  "trial_procedure": {{
     "court_date": "开庭时间",
     "procedures": "审理程序",
     "trial_stage": "审理阶段"
@@ -280,6 +337,9 @@ class AIProcessor:
 9. 判决日期格式为YYYY-MM-DD
 10. 确保输出是有效的JSON格式，不含任何额外的解释或说明文字
 11. 如有多个当事人或证据，请全部提取
+12. 【非常重要】适用法律必须使用字段名"legal_application"，且返回字符串格式，例如："《中华人民共和国民法典》第五百七十七条、第五百七十九条"，不要返回JSON对象
+13. 【非常重要】审理过程必须使用字段名"trial_procedure"，且返回字符串格式，例如："公开开庭审理；合议庭审理"，不要返回JSON对象
+14. 确保所有字段名称与数据库严格匹配，特别是legal_application和trial_procedure，这两个字段名称的正确使用至关重要
 '''
     
     def batch_process_legal_texts(self, texts: Dict[str, str]) -> Dict[str, Optional[Dict]]:

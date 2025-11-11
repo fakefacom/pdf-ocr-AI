@@ -4,10 +4,18 @@ from pathlib import Path
 
 class DatabaseManager:
     def __init__(self, db_path=None):
-        # 如果未指定数据库路径，使用默认路径
+        # 使用项目根目录下的数据库文件
         if db_path is None:
-            db_path = os.path.join(str(Path.home()), 'legal_doc_system.db')
-        self.db_path = db_path
+            project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            self.db_path = os.path.join(project_root, 'case_database.db')
+        else:
+            self.db_path = db_path
+        
+        print(f"Database path: {self.db_path}")
+        # 确保数据库文件所在目录存在
+        db_dir = os.path.dirname(self.db_path)
+        if not os.path.exists(db_dir):
+            os.makedirs(db_dir)
         self.conn = None
         self.cursor = None
         self._init_database()
@@ -23,7 +31,62 @@ class DatabaseManager:
     
     def _create_tables(self):
         """创建数据库表（内部方法）"""
-        # 案件表
+        # 先删除旧表以确保应用新结构
+        self.cursor.execute('DROP TABLE IF EXISTS cases')
+        self.cursor.execute('''
+        CREATE TABLE IF NOT EXISTS cases (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            case_name TEXT NOT NULL,
+            plaintiff_basic_info TEXT,
+            defendant_basic_info TEXT,
+            third_party_basic_info TEXT,
+            case_type TEXT,
+            litigation_request TEXT,
+            facts_reasons TEXT,
+            jurisdiction_court TEXT,
+            evidence_group TEXT,
+            dispute_focus TEXT,
+            legal_application TEXT,
+            case_number TEXT,
+            trial_procedure TEXT,
+            judgment_result TEXT,
+            case_summary TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )''')
+        
+        # 当事人表 - 简化版本，仅保留必要字段
+        self.cursor.execute('DROP TABLE IF EXISTS parties')
+        self.cursor.execute('''
+        CREATE TABLE IF NOT EXISTS parties (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id INTEGER NOT NULL,
+            party_type TEXT NOT NULL,  -- 原告、被告、第三人
+            name TEXT NOT NULL,  -- 当事人姓名/名称
+            address TEXT,  -- 地址
+            contact_info TEXT,  -- 联系方式
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE CASCADE
+        )
+        ''')
+        
+        # 证据表 - 简化版本，仅保留必要字段
+        self.cursor.execute('DROP TABLE IF EXISTS evidences')
+        self.cursor.execute('''
+        CREATE TABLE IF NOT EXISTS evidences (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id INTEGER NOT NULL,
+            evidence_name TEXT NOT NULL,  -- 证据名称
+            evidence_path TEXT,  -- 证据文件路径
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE CASCADE
+        )
+        ''')
+        
+        # 提交表创建
+        self.conn.commit()
         
     def create_tables(self):
         """创建数据库表（公共方法）"""
@@ -35,82 +98,53 @@ class DatabaseManager:
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             case_name TEXT NOT NULL,
-            plaintiff_basic_info TEXT,  -- 原告信息
-            defendant_basic_info TEXT,  -- 被告信息
-            third_party_basic_info TEXT,  -- 第三人信息
-            case_type TEXT,  -- 案由
-            litigation_request TEXT,  -- 诉讼请求
-            facts_reasons TEXT,  -- 事实理由
-            jurisdiction_court TEXT,  -- 管辖法院
-            dispute_focus TEXT,  -- 争议焦点
-            applicable_law TEXT,  -- 法律适用
-            case_number TEXT,  -- 案号
-            court_session_date TEXT,  -- 开庭情况
-            judgment_result TEXT,  -- 判决或调解情况
-            trial_process TEXT,  -- 办案小结
+            plaintiff_basic_info TEXT,
+            defendant_basic_info TEXT,
+            third_party_basic_info TEXT,
+            case_type TEXT,
+            litigation_request TEXT,
+            facts_reasons TEXT,
+            jurisdiction_court TEXT,
+            evidence_group TEXT,
+            dispute_focus TEXT,
+            legal_application TEXT,
+            case_number TEXT,
+            trial_procedure TEXT,
+            judgment_result TEXT,
+            case_summary TEXT,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        ''')
+        )''')
         
-        # 当事人表 - 完善当事人基本情况字段
+        # 当事人表 - 简化版本，仅保留必要字段
         self.cursor.execute('''
         CREATE TABLE IF NOT EXISTS parties (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             case_id INTEGER NOT NULL,
             party_type TEXT NOT NULL,  -- 原告、被告、第三人
             name TEXT NOT NULL,  -- 当事人姓名/名称
-            gender TEXT,  -- 性别
-            age INTEGER,  -- 年龄
-            id_card TEXT,  -- 身份证号/统一社会信用代码
             address TEXT,  -- 地址
             contact_info TEXT,  -- 联系方式
-            legal_representative TEXT,  -- 法定代表人
-            legal_representative_position TEXT,  -- 法定代表人职务
-            agent_name TEXT,  -- 委托代理人姓名
-            agent_type TEXT,  -- 代理人类型（律师/公民代理等）
-            agent_contact TEXT,  -- 代理人联系方式
-            agent_affiliation TEXT,  -- 代理人所属机构
-            business_license TEXT,  -- 营业执照信息
-            organization_code TEXT,  -- 组织机构代码
-            email TEXT,  -- 电子邮箱
-            zip_code TEXT,  -- 邮政编码
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE CASCADE
         )
         ''')
         
-        # 证据表 - 完善证据信息字段
+        # 证据表 - 简化版本，仅保留必要字段
         self.cursor.execute('''
         CREATE TABLE IF NOT EXISTS evidences (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             case_id INTEGER NOT NULL,
             evidence_name TEXT NOT NULL,  -- 证据名称
-            evidence_type TEXT,  -- 证据类型（书证、物证、证人证言等）
             evidence_path TEXT,  -- 证据文件路径
-            prove_object TEXT,  -- 证明对象
-            evidence_content TEXT,  -- 证据内容摘要
-            provider TEXT,  -- 证据提供方
-            collection_time TEXT,  -- 收集时间
-            examination_result TEXT,  -- 质证结果
-            court_recognized INTEGER DEFAULT 0,  -- 法院是否采信
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE CASCADE
         )
         ''')
         
-        # 诉讼文件表
-        self.cursor.execute('''
-        CREATE TABLE IF NOT EXISTS litigation_documents (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            case_id INTEGER NOT NULL,
-            document_type TEXT NOT NULL,  -- 诉状、证据清单、聘请律师合同等
-            document_path TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE CASCADE
-        )
-        ''')
+        # 删除未使用的litigation_documents表
+        self.cursor.execute("DROP TABLE IF EXISTS litigation_documents")
         
         self.conn.commit()
     
@@ -158,60 +192,384 @@ class DatabaseManager:
             return None
     
     def insert_case(self, case_data):
-        """插入案件信息"""
+        """插入完整的案件信息，保存AI分析得到的所有字段"""
+        print("[DB] 开始处理案件插入请求...")
+        print(f"[DB] 接收到的案件数据字段数量: {len(case_data)}")
+        print(f"[DB] 接收到的案件数据字段: {list(case_data.keys())}")
+        
         try:
-            # 只使用必填字段和少量关键字段，确保兼容性
+            # 检查数据库连接
+            if not hasattr(self, 'conn') or self.conn is None:
+                print("[DB] 数据库连接不存在，重新初始化...")
+                self._init_database()
+            
+            # 重新获取游标
+            if not hasattr(self, 'cursor') or self.cursor is None:
+                print("[DB] 游标不存在，重新获取...")
+                self.cursor = self.conn.cursor()
+            
+            # 添加时间戳前缀确保案件名称唯一
+            from datetime import datetime
             case_name = case_data.get('case_name', '未命名案件')
+            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S_%f')[:-3]  # 更精确的时间戳
+            unique_case_name = f"[{timestamp}] {case_name}"
             
-            # 插入数据 - 只插入必填字段和几个基本字段
-            self.cursor.execute("""
-            INSERT INTO cases (case_name, created_at, updated_at)
-            VALUES (?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-            """, (case_name,))
+            print(f"[DB] 生成唯一案件名称: {unique_case_name}")
             
-            case_id = self.cursor.lastrowid
+            # 构建SQL插入语句，包含所有可能的字段
+            # 先检查数据库中实际存在的列
+            self.cursor.execute("PRAGMA table_info(cases)")
+            columns = [column[1] for column in self.cursor.fetchall()]
+            
+            print(f"[DB] 数据库表中存在的列: {columns}")
+            
+            # 准备要插入的字段和值
+            fields = ['case_name', 'created_at', 'updated_at']
+            values = [unique_case_name, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), datetime.now().strftime('%Y-%m-%d %H:%M:%S')]
+            
+            # 添加标准案件字段
+            standard_fields = [
+                'plaintiff_basic_info', 'defendant_basic_info', 'third_party_basic_info',
+                'case_type', 'litigation_request', 'facts_reasons',
+                'jurisdiction_court', 'evidence_group', 'dispute_focus',
+                'legal_application', 'case_number', 'trial_procedure',
+                'judgment_result', 'case_summary'
+            ]
+            
+            # 添加AI分析可能使用的其他字段名称变体
+            ai_field_mapping = {
+                'title': 'case_name',
+                'document_name': 'case_name',
+                'claims': 'litigation_request',
+                'facts': 'facts_reasons',
+                'background': 'facts_reasons',
+                'focus_points': 'dispute_focus',
+                'laws_applied': 'legal_application',
+                'result': 'judgment_result',
+                'outcome': 'judgment_result'
+            }
+            
+            # 处理标准字段
+            for field in standard_fields:
+                if field in case_data and case_data[field] is not None:
+                    value = case_data[field]
+                    # 确保字符串值不为空
+                    if isinstance(value, str) and value.strip():
+                        fields.append(field)
+                        values.append(value)
+                        print(f"[DB] 添加标准字段: {field}")
+                    elif not isinstance(value, str):
+                        fields.append(field)
+                        values.append(str(value))
+                        print(f"[DB] 添加非字符串标准字段: {field}")
+            
+            # 处理AI字段变体
+            for ai_field, standard_field in ai_field_mapping.items():
+                # 只有当标准字段不存在时才使用AI字段变体
+                if (ai_field in case_data and case_data[ai_field] is not None and
+                    standard_field not in fields):
+                    value = case_data[ai_field]
+                    if isinstance(value, str) and value.strip():
+                        fields.append(standard_field)
+                        values.append(value)
+                        print(f"[DB] 添加AI字段变体 {ai_field} 到 {standard_field}")
+            
+            # 处理其他可能的字段，确保不遗漏任何信息
+            for key, value in case_data.items():
+                # 跳过已经处理过的字段
+                if key in fields or key in ai_field_mapping:
+                    continue
+                
+                # 如果字段存在于表中，并且值有效
+                if key in columns and value is not None:
+                    if isinstance(value, str) and value.strip():
+                        fields.append(key)
+                        values.append(value)
+                        print(f"[DB] 添加额外字段: {key}")
+                    elif not isinstance(value, str):
+                        fields.append(key)
+                        values.append(str(value))
+                        print(f"[DB] 添加非字符串额外字段: {key}")
+            
+            # 构建插入语句
+            placeholders = ', '.join(['?' for _ in values])
+            field_str = ', '.join(fields)
+            sql = f"INSERT INTO cases ({field_str}) VALUES ({placeholders})"
+            
+            print(f"[DB] 执行SQL: {sql}")
+            print(f"[DB] 插入字段数量: {len(fields)}")
+            print(f"[DB] 插入字段列表: {fields}")
+            
+            # 执行插入操作
+            self.cursor.execute(sql, values)
+            
+            # 立即提交以确保数据被写入
             self.conn.commit()
-            return case_id
+            print("[DB] 事务已提交")
+            
+            # 获取插入的ID
+            case_id = self.cursor.lastrowid
+            print(f"[DB] 新案件插入成功，ID: {case_id}, 名称: {unique_case_name}")
+            print(f"[DB] 成功插入的字段数量: {len(fields)}")
+            
+            # 立即查询验证并获取完整记录
+            self.cursor.execute(f"SELECT id, case_name, created_at FROM cases WHERE id = ?", (case_id,))
+            inserted_record = self.cursor.fetchone()
+            
+            if inserted_record:
+                print(f"[DB] 案件验证成功，ID {case_id} 存在于数据库中")
+                print(f"[DB] 验证信息: ID={inserted_record[0]}, 名称={inserted_record[1]}, 创建时间={inserted_record[2]}")
+                
+                # 立即执行一个额外的查询来确保数据真的持久化
+                self.cursor.execute("SELECT COUNT(*) FROM cases WHERE id = ?", (case_id,))
+                count = self.cursor.fetchone()[0]
+                print(f"[DB] 额外验证：案件数量为 {count}")
+                
+                return case_id
+            else:
+                print(f"[DB] 警告：案件ID {case_id} 返回了ID但在数据库中未找到")
+                # 尝试获取最新的案件ID
+                self.cursor.execute("SELECT MAX(id) FROM cases")
+                max_id = self.cursor.fetchone()[0]
+                print(f"[DB] 数据库中最大的案件ID是: {max_id}")
+                
+                # 强制再次提交，确保事务完成
+                self.conn.commit()
+                return case_id  # 仍然返回lastrowid，即使验证失败
+                
         except Exception as e:
-            print(f"插入案件错误: {e}")
-            self.conn.rollback()
+            # 发生错误时回滚事务
+            try:
+                if hasattr(self, 'conn') and self.conn is not None:
+                    print(f"[DB] 发生错误，执行回滚...")
+                    self.conn.rollback()
+            except Exception as rollback_err:
+                print(f"[DB] 回滚失败: {rollback_err}")
+            
+            print(f"[DB] 插入案件时发生错误: {e}")
+            import traceback
+            error_detail = traceback.format_exc()
+            print(f"[DB] 错误详情: {error_detail}")
+            
+            # 尝试重新连接并恢复
+            try:
+                print("[DB] 尝试重新连接数据库...")
+                self._init_database()
+            except Exception as reconn_err:
+                print(f"[DB] 重新连接失败: {reconn_err}")
+            
+            return None
+    
+    def insert_party(self, case_id, party_type, party_data):
+        """插入当事人信息到parties表，确保数据完整性"""
+        print(f"[DB] 开始插入当事人信息，案件ID: {case_id}, 类型: {party_type}")
+        
+        try:
+            # 验证连接
+            if not hasattr(self, 'conn') or self.conn is None:
+                self._init_database()
+                
+            if not hasattr(self, 'cursor') or self.cursor is None:
+                self.cursor = self.conn.cursor()
+            
+            # 准备当事人数据
+            name = party_data.get('name', '')
+            address = party_data.get('address', '')
+            contact_info = party_data.get('contact_info', '')
+            
+            # 验证必要字段
+            if not name:
+                print(f"[DB] 警告: 当事人名称为空，案件ID: {case_id}")
+                name = f"未命名{party_type}"
+            
+            print(f"[DB] 插入{party_type}: {name}")
+            
+            # 执行插入
+            sql = """
+            INSERT INTO parties (case_id, party_type, name, address, contact_info, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            """
+            
+            self.cursor.execute(sql, (case_id, party_type, name, address, contact_info))
+            
+            # 立即提交
+            self.conn.commit()
+            
+            party_id = self.cursor.lastrowid
+            print(f"[DB] 当事人插入成功，ID: {party_id}")
+            
+            # 验证插入
+            self.cursor.execute("SELECT id FROM parties WHERE id = ?", (party_id,))
+            if self.cursor.fetchone():
+                print(f"[DB] 当事人验证成功，ID: {party_id}")
+            else:
+                print(f"[DB] 警告: 当事人插入后验证失败")
+                
+            return party_id
+            
+        except Exception as e:
+            print(f"[DB] 插入当事人时出错: {e}")
+            import traceback
+            print(f"[DB] 错误详情: {traceback.format_exc()}")
+            
+            if hasattr(self, 'conn') and self.conn is not None:
+                try:
+                    self.conn.rollback()
+                except:
+                    pass
+            
+            return None
+    
+    def insert_evidence(self, case_id, evidence_name, evidence_path=''):
+        """插入证据信息到evidences表，确保数据完整性"""
+        print(f"[DB] 开始插入证据信息，案件ID: {case_id}, 名称: {evidence_name}")
+        
+        try:
+            # 验证连接
+            if not hasattr(self, 'conn') or self.conn is None:
+                self._init_database()
+                
+            if not hasattr(self, 'cursor') or self.cursor is None:
+                self.cursor = self.conn.cursor()
+            
+            # 验证必要字段
+            if not evidence_name:
+                print(f"[DB] 警告: 证据名称为空，案件ID: {case_id}")
+                evidence_name = "未命名证据"
+            
+            # 执行插入
+            sql = """
+            INSERT INTO evidences (case_id, evidence_name, evidence_path, created_at, updated_at)
+            VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            """
+            
+            self.cursor.execute(sql, (case_id, evidence_name, evidence_path))
+            
+            # 立即提交
+            self.conn.commit()
+            
+            evidence_id = self.cursor.lastrowid
+            print(f"[DB] 证据插入成功，ID: {evidence_id}")
+            
+            # 验证插入
+            self.cursor.execute("SELECT id FROM evidences WHERE id = ?", (evidence_id,))
+            if self.cursor.fetchone():
+                print(f"[DB] 证据验证成功，ID: {evidence_id}")
+            else:
+                print(f"[DB] 警告: 证据插入后验证失败")
+                
+            return evidence_id
+            
+        except Exception as e:
+            print(f"[DB] 插入证据时出错: {e}")
+            import traceback
+            print(f"[DB] 错误详情: {traceback.format_exc()}")
+            
+            if hasattr(self, 'conn') and self.conn is not None:
+                try:
+                    self.conn.rollback()
+                except:
+                    pass
+            
             return None
     
     def update_case(self, case_id, case_data):
         """更新案件信息"""
+        # 确保case_id是整数类型
         try:
-            # 构建动态更新语句
+            case_id = int(case_id)
+        except (ValueError, TypeError):
+            return False
+        
+        # 验证数据库连接
+        if not hasattr(self, 'conn') or self.conn is None:
+            self._init_database()
+        
+        # 再次检查连接
+        if not hasattr(self, 'conn') or self.conn is None:
+            return False
+        
+        try:
+            # 重新获取游标
+            self.cursor = self.conn.cursor()
+            
+            # 检查案件是否存在
+            self.cursor.execute("SELECT id FROM cases WHERE id = ?", (case_id,))
+            if not self.cursor.fetchone():
+                return False  # 案件不存在
+            
+            # 只更新基本字段，这些字段在数据库中肯定存在
             update_fields = []
             update_values = []
             
-            # 允许更新的字段列表 - 根据新的表结构
-            allowed_fields = ['case_name', 'plaintiff_basic_info', 'defendant_basic_info', 'third_party_basic_info',
-                             'case_type', 'litigation_request', 'facts_reasons', 'jurisdiction_court',
-                             'dispute_focus', 'applicable_law', 'case_number', 'court_session_date',
-                             'judgment_result', 'trial_process']
+            # 只使用最基本的字段，避免列名不匹配问题
+            if 'case_name' in case_data:
+                update_fields.append("case_name = ?")
+                update_values.append(str(case_data['case_name']) if case_data['case_name'] is not None else "")
             
-            for key, value in case_data.items():
-                if key in allowed_fields:
-                    update_fields.append(f"{key} = ?")
-                    update_values.append(value)
+            # 尝试获取数据库中实际存在的列
+            self.cursor.execute("PRAGMA table_info(cases)")
+            columns = [column[1] for column in self.cursor.fetchall()]
             
+            # 尝试添加其他可能存在的字段，但只添加数据库中实际存在的列
+            optional_fields = [
+                ('plaintiff_info', 'plaintiff_basic_info'),  # 支持旧名称和新名称
+                ('defendant_info', 'defendant_basic_info'),
+                ('third_party_info', 'third_party_basic_info'),
+                ('case_type', 'case_type'),
+                ('litigation_request', 'litigation_request'),
+                ('facts_reasons', 'facts_reasons'),
+                # 添加所有其他cases表中定义的字段
+                ('jurisdiction_court', 'jurisdiction_court'),
+                ('evidence_group', 'evidence_group'),
+                ('dispute_focus', 'dispute_focus'),
+                ('applicable_law', 'applicable_law'),
+                ('legal_application', 'applicable_law'),  # 支持新的字段名
+                ('case_number', 'case_number'),
+                ('court_session_date', 'court_session_date'),
+                ('trial_procedure', 'court_session_date'),  # 支持新的字段名
+                ('judgment_result', 'judgment_result'),
+                ('trial_process', 'trial_process'),
+                ('case_summary', 'trial_process')  # 支持新的字段名
+            ]
+            
+            # 检查每个可选字段
+            for ui_key, db_key in optional_fields:
+                # 先检查UI字段名是否存在于case_data中
+                if ui_key in case_data:
+                    # 如果数据库中存在对应的列，则添加到更新字段
+                    if db_key in columns:
+                        update_fields.append(f"{db_key} = ?")
+                        update_values.append(str(case_data[ui_key]) if case_data[ui_key] is not None else "")
+                # 也检查直接使用数据库列名的情况
+                elif db_key in case_data and db_key in columns:
+                    update_fields.append(f"{db_key} = ?")
+                    update_values.append(str(case_data[db_key]) if case_data[db_key] is not None else "")
+            
+            # 如果没有字段需要更新
             if not update_fields:
-                return True  # 没有需要更新的字段
+                return True  # 没有需要更新的字段，但案件存在
             
+            # 添加case_id到参数列表
             update_values.append(case_id)
             
-            query = f"""
-            UPDATE cases 
-            SET {', '.join(update_fields)}, updated_at = CURRENT_TIMESTAMP
-            WHERE id = ?
-            """
+            # 构建查询
+            query = f"UPDATE cases SET {', '.join(update_fields)}, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
             
+            # 执行更新
             self.cursor.execute(query, update_values)
+            
+            # 提交事务
             self.conn.commit()
             return True
-        except Exception as e:
-            print(f"更新案件错误: {e}")
-            self.conn.rollback()
+            
+        except Exception:
+            # 发生错误，尝试回滚
+            try:
+                if hasattr(self, 'conn') and self.conn is not None:
+                    self.conn.rollback()
+            except Exception:
+                pass
             return False
     
     def delete_case(self, case_id):
@@ -483,7 +841,7 @@ class DatabaseManager:
             return None
     
     def search_cases_by_keyword(self, keyword):
-        """根据关键词搜索案件"""
+        """根据关键词搜索案件，返回带字段名的列表"""
         try:
             # 在多个字段中搜索关键词
             search_term = f"%{keyword}%"
@@ -498,7 +856,19 @@ class DatabaseManager:
             
             # 为每个LIKE参数提供搜索词
             params = (search_term,) * 12
-            return self.fetch_all(query, params)
+            self.cursor.execute(query, params)
+            
+            # 获取列名
+            columns = [desc[0] for desc in self.cursor.description]
+            # 构建字典列表
+            results = []
+            for row in self.cursor.fetchall():
+                row_dict = {}
+                for i, value in enumerate(row):
+                    if i < len(columns):
+                        row_dict[columns[i]] = value
+                results.append(row_dict)
+            return results
         except Exception as e:
             print(f"搜索案件错误: {e}")
             return []
@@ -561,13 +931,40 @@ class DatabaseManager:
         )
     
     def get_all_cases(self):
-        """获取所有案件"""
-        return self.fetch_all("SELECT * FROM cases ORDER BY created_at DESC")
+        """获取所有案件，返回带字段名的列表"""
+        try:
+            self.cursor.execute("SELECT * FROM cases ORDER BY created_at DESC")
+            # 获取列名
+            columns = [desc[0] for desc in self.cursor.description]
+            # 构建字典列表
+            results = []
+            for row in self.cursor.fetchall():
+                row_dict = {}
+                for i, value in enumerate(row):
+                    if i < len(columns):
+                        row_dict[columns[i]] = value
+                results.append(row_dict)
+            return results
+        except Exception as e:
+            print(f"获取所有案件错误: {e}")
+            return []
     
     def get_case_by_id(self, case_id):
-        """通过ID获取案件"""
+        """通过ID获取案件，返回带字段名的字典"""
         try:
-            return self.fetch_one("SELECT * FROM cases WHERE id = ?", (case_id,))
+            self.cursor.execute("SELECT * FROM cases WHERE id = ?", (case_id,))
+            # 获取列名
+            columns = [desc[0] for desc in self.cursor.description]
+            # 获取单行数据
+            row = self.cursor.fetchone()
+            if row:
+                # 构建字典
+                row_dict = {}
+                for i, value in enumerate(row):
+                    if i < len(columns):
+                        row_dict[columns[i]] = value
+                return row_dict
+            return None
         except Exception as e:
             print(f"获取案件信息错误: {e}")
             return None

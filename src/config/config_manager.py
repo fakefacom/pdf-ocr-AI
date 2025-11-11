@@ -37,7 +37,7 @@ class ConfigManager:
                 'base_url': 'https://api.deepseek.com/v1'
             },
             'database': {
-                'path': os.path.join(str(Path.home()), 'legal_doc_system.db')
+                'path': os.path.join('src', 'db', 'case_database.db')
             },
             'system': {
                 'theme': 'light',
