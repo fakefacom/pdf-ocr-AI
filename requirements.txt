@@ -1,0 +1,8 @@
+PyQt5
+PyQt5-tools
+requests
+python-docx
+pymupdf
+python-dotenv
+tqdm
+pillow
