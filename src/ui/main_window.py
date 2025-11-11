@@ -692,23 +692,17 @@ class CRUDTab(QWidget):
         self.cases_table.setColumnCount(18)
         self.cases_table.setHorizontalHeaderLabels([
             'ID', '创建时间', '案件名称', '原告信息', '被告信息', '第三人信息', 
-            '案由', '诉讼请求', '事实理由', '管辖法院', '争议焦点', '法律适用', 
-            '案号', '开庭情况', '判决或调解情况', '办案小结', '更新时间', '证据组'
+            '案由', '诉讼请求', '事实理由', '管辖法院', '证据组', '争议焦点', '法律适用', 
+            '案号', '开庭情况', '判决或调解情况', '办案小结', '更新时间'
         ])
         
-        # 设置表格列宽
+        # 设置表格列宽 - 统一所有列的宽度
         header = self.cases_table.horizontalHeader()
-        # 为所有列设置ResizeToContents模式
+        # 为所有列设置统一的固定宽度
         for i in range(18):
-            header.setSectionResizeMode(i, QHeaderView.ResizeToContents)
-        # 对于可能较长的文本列，设置适当的固定宽度
-        header.setSectionResizeMode(1, QHeaderView.Fixed)  # 创建时间
-        header.setSectionResizeMode(2, QHeaderView.Fixed)  # 案件名称
-        self.cases_table.setColumnWidth(1, 150)  # 创建时间宽度
-        self.cases_table.setColumnWidth(2, 120)  # 案件名称宽度
-        # 对于内容较长的列设置自动伸缩
-        for i in [3, 4, 5, 7, 8, 9]:
-            header.setSectionResizeMode(i, QHeaderView.Stretch)
+            header.setSectionResizeMode(i, QHeaderView.Fixed)
+            # 设置统一的列宽为120像素
+            self.cases_table.setColumnWidth(i, 120)
         
         # 设置表格选择行为，确保可以选择行
         self.cases_table.setSelectionBehavior(QTableWidget.SelectRows)
@@ -727,12 +721,8 @@ class CRUDTab(QWidget):
         delete_btn = QPushButton("删除案件")
         delete_btn.clicked.connect(self.delete_case)
         
-        view_details_btn = QPushButton("查看详情")
-        view_details_btn.clicked.connect(self.view_case_details)
-        
         btn_layout.addWidget(edit_btn)
         btn_layout.addWidget(delete_btn)
-        btn_layout.addWidget(view_details_btn)
         btn_layout.addStretch()
         
         # 添加所有组件到主布局
@@ -832,41 +822,41 @@ class CRUDTab(QWidget):
                 # 10. 管辖法院 (索引9)
                 self.cases_table.setItem(row, 9, QTableWidgetItem(case[9] or ''))
                 
-                # 11. 争议焦点 (索引10)
-                focus_text = case[10][:50] + '...' if case[10] and len(case[10]) > 50 else (case[10] or '')
-                self.cases_table.setItem(row, 10, QTableWidgetItem(focus_text))
-                
-                # 12. 法律适用 (索引11)
-                law_text = case[11][:50] + '...' if case[11] and len(case[11]) > 50 else (case[11] or '')
-                self.cases_table.setItem(row, 11, QTableWidgetItem(law_text))
-                
-                # 13. 案号 (索引12)
-                self.cases_table.setItem(row, 12, QTableWidgetItem(case[12] or ''))
-                
-                # 14. 开庭情况 (索引13)
-                self.cases_table.setItem(row, 13, QTableWidgetItem(case[13] or ''))
-                
-                # 15. 判决或调解情况 (索引14)
-                judgment_text = case[14][:50] + '...' if case[14] and len(case[14]) > 50 else (case[14] or '')
-                self.cases_table.setItem(row, 14, QTableWidgetItem(judgment_text))
-                
-                # 16. 办案小结 (索引15)
-                summary_text = case[15][:50] + '...' if case[15] and len(case[15]) > 50 else (case[15] or '')
-                self.cases_table.setItem(row, 15, QTableWidgetItem(summary_text))
-                
-                # 17. 更新时间 (索引16)
-                self.cases_table.setItem(row, 16, QTableWidgetItem(case[16] or ''))
-                
-                # 18. 证据组 (需要从evidences表获取)
+                # 11. 证据组 (需要从evidences表获取)
                 try:
                     evidences = self.db_manager.get_evidences_by_case_id(case[0])
                     if evidences:
                         evidence_summary = f"{len(evidences)}组证据"
-                        self.cases_table.setItem(row, 17, QTableWidgetItem(evidence_summary))
+                        self.cases_table.setItem(row, 10, QTableWidgetItem(evidence_summary))
                     else:
-                        self.cases_table.setItem(row, 17, QTableWidgetItem('无'))
+                        self.cases_table.setItem(row, 10, QTableWidgetItem('无'))
                 except:
-                    self.cases_table.setItem(row, 17, QTableWidgetItem(''))
+                    self.cases_table.setItem(row, 10, QTableWidgetItem(''))
+                
+                # 12. 争议焦点 (索引10)
+                focus_text = case[10][:50] + '...' if case[10] and len(case[10]) > 50 else (case[10] or '')
+                self.cases_table.setItem(row, 11, QTableWidgetItem(focus_text))
+                
+                # 13. 法律适用 (索引11)
+                law_text = case[11][:50] + '...' if case[11] and len(case[11]) > 50 else (case[11] or '')
+                self.cases_table.setItem(row, 12, QTableWidgetItem(law_text))
+                
+                # 14. 案号 (索引12)
+                self.cases_table.setItem(row, 13, QTableWidgetItem(case[12] or ''))
+                
+                # 15. 开庭情况 (索引13)
+                self.cases_table.setItem(row, 14, QTableWidgetItem(case[13] or ''))
+                
+                # 16. 判决或调解情况 (索引14)
+                judgment_text = case[14][:50] + '...' if case[14] and len(case[14]) > 50 else (case[14] or '')
+                self.cases_table.setItem(row, 15, QTableWidgetItem(judgment_text))
+                
+                # 17. 办案小结 (索引15)
+                summary_text = case[15][:50] + '...' if case[15] and len(case[15]) > 50 else (case[15] or '')
+                self.cases_table.setItem(row, 16, QTableWidgetItem(summary_text))
+                
+                # 18. 更新时间 (索引16)
+                self.cases_table.setItem(row, 17, QTableWidgetItem(case[16] or ''))
                 
         except Exception as e:
             print(f"加载案件列表详细错误: {str(e)}")  # 添加控制台打印以调试
@@ -927,41 +917,41 @@ class CRUDTab(QWidget):
                 # 10. 管辖法院 (索引9)
                 self.cases_table.setItem(row, 9, QTableWidgetItem(case[9] or ''))
                 
-                # 11. 争议焦点 (索引10)
-                focus_text = case[10][:50] + '...' if case[10] and len(case[10]) > 50 else (case[10] or '')
-                self.cases_table.setItem(row, 10, QTableWidgetItem(focus_text))
-                
-                # 12. 法律适用 (索引11)
-                law_text = case[11][:50] + '...' if case[11] and len(case[11]) > 50 else (case[11] or '')
-                self.cases_table.setItem(row, 11, QTableWidgetItem(law_text))
-                
-                # 13. 案号 (索引12)
-                self.cases_table.setItem(row, 12, QTableWidgetItem(case[12] or ''))
-                
-                # 14. 开庭情况 (索引13)
-                self.cases_table.setItem(row, 13, QTableWidgetItem(case[13] or ''))
-                
-                # 15. 判决或调解情况 (索引14)
-                judgment_text = case[14][:50] + '...' if case[14] and len(case[14]) > 50 else (case[14] or '')
-                self.cases_table.setItem(row, 14, QTableWidgetItem(judgment_text))
-                
-                # 16. 办案小结 (索引15)
-                summary_text = case[15][:50] + '...' if case[15] and len(case[15]) > 50 else (case[15] or '')
-                self.cases_table.setItem(row, 15, QTableWidgetItem(summary_text))
-                
-                # 17. 更新时间 (索引16)
-                self.cases_table.setItem(row, 16, QTableWidgetItem(case[16] or ''))
-                
-                # 18. 证据组 (需要从evidences表获取)
+                # 11. 证据组 (需要从evidences表获取)
                 try:
                     evidences = self.db_manager.get_evidences_by_case_id(case[0])
                     if evidences:
                         evidence_summary = f"{len(evidences)}组证据"
-                        self.cases_table.setItem(row, 17, QTableWidgetItem(evidence_summary))
+                        self.cases_table.setItem(row, 10, QTableWidgetItem(evidence_summary))
                     else:
-                        self.cases_table.setItem(row, 17, QTableWidgetItem('无'))
+                        self.cases_table.setItem(row, 10, QTableWidgetItem('无'))
                 except:
-                    self.cases_table.setItem(row, 17, QTableWidgetItem(''))
+                    self.cases_table.setItem(row, 10, QTableWidgetItem(''))
+                
+                # 12. 争议焦点 (索引10)
+                focus_text = case[10][:50] + '...' if case[10] and len(case[10]) > 50 else (case[10] or '')
+                self.cases_table.setItem(row, 11, QTableWidgetItem(focus_text))
+                
+                # 13. 法律适用 (索引11)
+                law_text = case[11][:50] + '...' if case[11] and len(case[11]) > 50 else (case[11] or '')
+                self.cases_table.setItem(row, 12, QTableWidgetItem(law_text))
+                
+                # 14. 案号 (索引12)
+                self.cases_table.setItem(row, 13, QTableWidgetItem(case[12] or ''))
+                
+                # 15. 开庭情况 (索引13)
+                self.cases_table.setItem(row, 14, QTableWidgetItem(case[13] or ''))
+                
+                # 16. 判决或调解情况 (索引14)
+                judgment_text = case[14][:50] + '...' if case[14] and len(case[14]) > 50 else (case[14] or '')
+                self.cases_table.setItem(row, 15, QTableWidgetItem(judgment_text))
+                
+                # 17. 办案小结 (索引15)
+                summary_text = case[15][:50] + '...' if case[15] and len(case[15]) > 50 else (case[15] or '')
+                self.cases_table.setItem(row, 16, QTableWidgetItem(summary_text))
+                
+                # 18. 更新时间 (索引16)
+                self.cases_table.setItem(row, 17, QTableWidgetItem(case[16] or ''))
         except Exception as e:
             QMessageBox.critical(self, "搜索错误", f"搜索案件时出错: {str(e)}")
 
@@ -999,33 +989,10 @@ class CRUDTab(QWidget):
         if dialog.exec_() == QDialog.Accepted:
             self.load_cases()
     
-    def view_case_details(self):
-        """
-        查看案件详情
-        """
-        case_id = self.get_selected_case_id()
-        if not case_id or not self.db_manager:
-            return
-        
-        # 使用编辑对话框的只读模式来查看详情
-        try:
-            # 直接检查case_id是否有效，避免复杂的get_case_with_details方法
-            case = self.db_manager.get_case_by_id(case_id)
-            if not case:
-                QMessageBox.warning(self, "警告", "未找到案件信息")
-                return
-            
-            dialog = CaseDetailDialog(self, case_id=case_id, db_manager=self.db_manager)
-            # 显示详情对话框
-            dialog.exec_()
-        except Exception as e:
-            QMessageBox.critical(self, "错误", f"查看案件详情时出错: {str(e)}")
+
 
     def show_table_context_menu(self, position):
         menu = QMenu()
-        
-        view_action = QAction("查看详情", self)
-        view_action.triggered.connect(self.view_case_details)
         
         edit_action = QAction("编辑案件", self)
         edit_action.triggered.connect(self.edit_case)
@@ -1033,7 +1000,6 @@ class CRUDTab(QWidget):
         delete_action = QAction("删除案件", self)
         delete_action.triggered.connect(self.delete_case)
         
-        menu.addAction(view_action)
         menu.addAction(edit_action)
         menu.addAction(delete_action)
         
@@ -1379,49 +1345,57 @@ class CaseDetailDialog(QDialog):
         form_widget = QWidget()
         form_layout = QFormLayout(form_widget)
         
-        # 创建表单字段
+        # 创建表单字段 - 按照案件管理界面显示顺序
+        self.id_label = QLabel()  # ID (只读)
+        self.created_at_label = QLabel()  # 创建时间 (只读)
         self.case_name_edit = QLineEdit()
-        self.case_number_edit = QLineEdit()  # 案号
+        self.plaintiff_basic_info_edit = QTextEdit()  # 原告信息
+        self.defendant_basic_info_edit = QTextEdit()  # 被告信息
+        self.third_party_basic_info_edit = QTextEdit()  # 第三人信息
         self.case_type_edit = QLineEdit()  # 案由
-        self.dispute_focus_edit = QTextEdit()  # 争议焦点
         self.litigation_request_edit = QTextEdit()  # 诉讼请求
-        self.facts_reasons_edit = QTextEdit()  # 事实与理由
+        self.facts_reasons_edit = QTextEdit()  # 事实理由
         self.jurisdiction_court_edit = QLineEdit()  # 管辖法院
-        self.judgment_date_edit = QDateEdit()
-        self.judgment_date_edit.setCalendarPopup(True)
-        self.judgment_result_edit = QTextEdit()  # 判决结果
-        self.trial_procedure_edit = QTextEdit()  # 审判程序
-        self.applicable_law_edit = QTextEdit()  # 适用法律
-        self.plaintiff_basic_info_edit = QTextEdit()  # 原告基本情况
-        self.defendant_basic_info_edit = QTextEdit()  # 被告基本情况
-        self.third_party_basic_info_edit = QTextEdit()  # 第三人基本情况
+        self.evidence_group_label = QLabel()  # 证据组 (只读，需要从其他地方加载)
+        self.dispute_focus_edit = QTextEdit()  # 争议焦点
+        self.applicable_law_edit = QTextEdit()  # 法律适用
+        self.case_number_edit = QLineEdit()  # 案号
+        self.trial_procedure_edit = QTextEdit()  # 开庭情况
+        self.judgment_result_edit = QTextEdit()  # 判决或调解情况
+        self.case_summary_edit = QTextEdit()  # 办案小结
+        self.updated_at_label = QLabel()  # 更新时间 (只读)
         
         # 设置文本框高度
-        self.dispute_focus_edit.setMinimumHeight(60)
-        self.litigation_request_edit.setMinimumHeight(80)
-        self.facts_reasons_edit.setMinimumHeight(80)
-        self.judgment_result_edit.setMinimumHeight(80)
-        self.trial_procedure_edit.setMinimumHeight(60)
-        self.applicable_law_edit.setMinimumHeight(60)
         self.plaintiff_basic_info_edit.setMinimumHeight(100)
         self.defendant_basic_info_edit.setMinimumHeight(100)
         self.third_party_basic_info_edit.setMinimumHeight(60)
+        self.litigation_request_edit.setMinimumHeight(80)
+        self.facts_reasons_edit.setMinimumHeight(80)
+        self.dispute_focus_edit.setMinimumHeight(60)
+        self.applicable_law_edit.setMinimumHeight(60)
+        self.trial_procedure_edit.setMinimumHeight(60)
+        self.judgment_result_edit.setMinimumHeight(80)
+        self.case_summary_edit.setMinimumHeight(60)
         
-        # 添加表单字段
+        # 添加表单字段 - 按照案件管理界面由左至右的顺序
+        form_layout.addRow("ID:", self.id_label)
+        form_layout.addRow("创建时间:", self.created_at_label)
         form_layout.addRow("案件名称 *:", self.case_name_edit)
-        form_layout.addRow("案号:", self.case_number_edit)
+        form_layout.addRow("原告信息:", self.plaintiff_basic_info_edit)
+        form_layout.addRow("被告信息:", self.defendant_basic_info_edit)
+        form_layout.addRow("第三人信息:", self.third_party_basic_info_edit)
         form_layout.addRow("案由:", self.case_type_edit)
-        form_layout.addRow("争议焦点:", self.dispute_focus_edit)
         form_layout.addRow("诉讼请求:", self.litigation_request_edit)
-        form_layout.addRow("事实与理由:", self.facts_reasons_edit)
+        form_layout.addRow("事实理由:", self.facts_reasons_edit)
         form_layout.addRow("管辖法院:", self.jurisdiction_court_edit)
-        form_layout.addRow("判决日期:", self.judgment_date_edit)
-        form_layout.addRow("判决结果:", self.judgment_result_edit)
-        form_layout.addRow("审判程序:", self.trial_procedure_edit)
-        form_layout.addRow("适用法律:", self.applicable_law_edit)
-        form_layout.addRow("原告基本情况:", self.plaintiff_basic_info_edit)
-        form_layout.addRow("被告基本情况:", self.defendant_basic_info_edit)
-        form_layout.addRow("第三人基本情况:", self.third_party_basic_info_edit)
+        form_layout.addRow("证据组:", self.evidence_group_label)
+        form_layout.addRow("争议焦点:", self.dispute_focus_edit)
+        form_layout.addRow("法律适用:", self.applicable_law_edit)
+        form_layout.addRow("案号:", self.case_number_edit)
+        form_layout.addRow("开庭情况:", self.trial_procedure_edit)
+        form_layout.addRow("判决或调解情况:", self.judgment_result_edit)
+        form_layout.addRow("办案小结:", self.case_summary_edit)
+        form_layout.addRow("更新时间:", self.updated_at_label)
         
         scroll_area.setWidget(form_widget)
         main_layout.addWidget(scroll_area, 1)
@@ -1444,29 +1418,72 @@ class CaseDetailDialog(QDialog):
         try:
             case = self.db_manager.get_case_by_id(self.case_id)
             if case:
-                # 只访问确保存在的字段，根据当前表结构
-                # 当前表结构可能只有 id, case_name, created_at, updated_at
-                if len(case) > 1:
-                    self.case_name_edit.setText(case[1] or '')
-                # 其他字段可能不存在，设置为空字符串
-                self.case_number_edit.setText('')
-                self.case_type_edit.setText('')
-                self.dispute_focus_edit.setText('')
-                self.litigation_request_edit.setText('')
-                self.facts_reasons_edit.setText('')
-                self.jurisdiction_court_edit.setText('')
+                # 按照案件管理界面的字段顺序加载数据
+                # 确保case有足够的元素
+                while len(case) < 17:  # 确保至少有17个元素（索引0-16）
+                    case = case + (None,)
                 
-                # 重置日期控件
-                # 使用当前日期作为默认值
-                self.judgment_date_edit.setDate(QDate.currentDate())
+                # 1. ID (索引0)
+                self.id_label.setText(str(case[0]))
                 
-                # 其他文本框设置为空
-                self.judgment_result_edit.setText('')
-                self.trial_procedure_edit.setText('')
-                self.applicable_law_edit.setText('')
-                self.plaintiff_basic_info_edit.setText('')
-                self.defendant_basic_info_edit.setText('')
-                self.third_party_basic_info_edit.setText('')
+                # 2. 创建时间 (索引1)
+                self.created_at_label.setText(case[1] or '')
+                
+                # 3. 案件名称 (索引2)
+                self.case_name_edit.setText(case[2] or '')
+                
+                # 4. 原告信息 (索引3)
+                self.plaintiff_basic_info_edit.setText(case[3] or '')
+                
+                # 5. 被告信息 (索引4)
+                self.defendant_basic_info_edit.setText(case[4] or '')
+                
+                # 6. 第三人信息 (索引5)
+                self.third_party_basic_info_edit.setText(case[5] or '')
+                
+                # 7. 案由 (索引6)
+                self.case_type_edit.setText(case[6] or '')
+                
+                # 8. 诉讼请求 (索引7)
+                self.litigation_request_edit.setText(case[7] or '')
+                
+                # 9. 事实理由 (索引8)
+                self.facts_reasons_edit.setText(case[8] or '')
+                
+                # 10. 管辖法院 (索引9)
+                self.jurisdiction_court_edit.setText(case[9] or '')
+                
+                # 11. 证据组 (从evidences表获取)
+                try:
+                    evidences = self.db_manager.get_evidences_by_case_id(case[0])
+                    if evidences:
+                        evidence_summary = f"{len(evidences)}组证据"
+                        self.evidence_group_label.setText(evidence_summary)
+                    else:
+                        self.evidence_group_label.setText("无")
+                except:
+                    self.evidence_group_label.setText("")
+                
+                # 12. 争议焦点 (索引10)
+                self.dispute_focus_edit.setText(case[10] or '')
+                
+                # 13. 法律适用 (索引11)
+                self.applicable_law_edit.setText(case[11] or '')
+                
+                # 14. 案号 (索引12)
+                self.case_number_edit.setText(case[12] or '')
+                
+                # 15. 开庭情况 (索引13)
+                self.trial_procedure_edit.setText(case[13] or '')
+                
+                # 16. 判决或调解情况 (索引14)
+                self.judgment_result_edit.setText(case[14] or '')
+                
+                # 17. 办案小结 (索引15)
+                self.case_summary_edit.setText(case[15] or '')
+                
+                # 18. 更新时间 (索引16)
+                self.updated_at_label.setText(case[16] or '')
         except Exception as e:
             QMessageBox.critical(self, "加载错误", f"加载案件数据时出错: {str(e)}")
     
@@ -1476,22 +1493,22 @@ class CaseDetailDialog(QDialog):
             QMessageBox.warning(self, "警告", "案件名称不能为空")
             return
         
-        # 收集表单数据
+        # 收集表单数据 - 按照数据库字段顺序组织
         case_data = {
             'case_name': self.case_name_edit.text().strip(),
-            'case_number': self.case_number_edit.text().strip(),
+            'plaintiff_info': self.plaintiff_basic_info_edit.toPlainText().strip(),
+            'defendant_info': self.defendant_basic_info_edit.toPlainText().strip(),
+            'third_party_info': self.third_party_basic_info_edit.toPlainText().strip(),
             'case_type': self.case_type_edit.text().strip(),
-            'dispute_focus': self.dispute_focus_edit.toPlainText().strip(),
             'litigation_request': self.litigation_request_edit.toPlainText().strip(),
             'facts_reasons': self.facts_reasons_edit.toPlainText().strip(),
             'jurisdiction_court': self.jurisdiction_court_edit.text().strip(),
-            'judgment_date': self.judgment_date_edit.date().toString("yyyy-MM-dd"),
-            'judgment_result': self.judgment_result_edit.toPlainText().strip(),
-            'trial_procedure': self.trial_procedure_edit.toPlainText().strip(),
+            'dispute_focus': self.dispute_focus_edit.toPlainText().strip(),
             'applicable_law': self.applicable_law_edit.toPlainText().strip(),
-            'plaintiff_basic_info': self.plaintiff_basic_info_edit.toPlainText().strip(),
-            'defendant_basic_info': self.defendant_basic_info_edit.toPlainText().strip(),
-            'third_party_basic_info': self.third_party_basic_info_edit.toPlainText().strip()
+            'case_number': self.case_number_edit.text().strip(),
+            'trial_procedure': self.trial_procedure_edit.toPlainText().strip(),
+            'judgment_result': self.judgment_result_edit.toPlainText().strip(),
+            'case_summary': self.case_summary_edit.toPlainText().strip()
         }
         
         try:
